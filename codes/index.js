@@ -2,6 +2,7 @@ const $ = s => document.getElementById(s);
 let UIs = {};
 let formInitialized = false;
 let initialStageOptions = [];
+let lifecycle = 0;
 
 const map = {
   "regular": "regular",
@@ -19,6 +20,8 @@ const RuleMap = {
 };
 
 export async function init() {
+  const currentLifecycle = ++lifecycle;
+
   if (!window.db) {
     console.warn("[Index.js] LibDB が初期化されていません");
     return;
@@ -35,7 +38,7 @@ export async function init() {
     });
   }
 
-  await setupForm();
+  await setupForm(currentLifecycle);
 
   import("https://esm.sh/lucide").then(({ createIcons, icons }) => {
     createIcons({ icons });
@@ -138,7 +141,7 @@ async function updateUI() {
   }
 }
 
-async function setupForm() {
+async function setupForm(currentLifecycle) {
   if (formInitialized) return;
 
   const form = $("battleForm");
@@ -157,6 +160,8 @@ async function setupForm() {
   };
 
   const trans = await loadTranslations();
+  if (currentLifecycle !== lifecycle || !form.isConnected) return;
+
   const weaponNames = getWeaponNames(trans?.ja?.weapons);
   populateSelect(UIs.weapon, weaponNames);
 
@@ -166,6 +171,8 @@ async function setupForm() {
   } catch (error) {
     console.error("[Index.js] ステージ情報の取得に失敗しました", error);
   }
+
+  if (currentLifecycle !== lifecycle || !form.isConnected) return;
 
   initialStageOptions = Array.from(UIs.stage.options).map(opt => opt.cloneNode(true));
 
@@ -212,5 +219,15 @@ async function setupForm() {
     }
   });
 
-  formInitialized = true;
+  if (currentLifecycle === lifecycle && form.isConnected) {
+    formInitialized = true;
+  }
+}
+
+export function unmount() {
+  // SPA 遷移で古い DOM が破棄されたら、次回 init() を許可する。
+  lifecycle++;
+  formInitialized = false;
+  initialStageOptions = [];
+  UIs = {};
 }
