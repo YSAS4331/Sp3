@@ -1,8 +1,6 @@
 const $ = s => document.getElementById(s);
 let UIs = {};
 let formInitialized = false;
-
-// ★ 初期ステージ options を保存する
 let initialStageOptions = [];
 
 const map = {
@@ -20,28 +18,35 @@ const RuleMap = {
   "CLAM": "ClamBlitz"
 };
 
-export function init() {
+export async function init() {
   if (!window.db) {
     console.warn("[Index.js] LibDB が初期化されていません");
     return;
   }
 
-  setupForm();
+  await window.db.ready;
+
+  // load.js 側の JSON 読み込み完了を待つ。
+  // 先に完了していた場合は commonStorage のキャッシュをそのまま使う。
+  const commonStorage = window.spaRouter?.commonStorage;
+  if (!commonStorage?.has("sp3:translate")) {
+    await new Promise(resolve => {
+      window.addEventListener("sp3-data-ready", resolve, { once: true });
+    });
+  }
+
+  await setupForm();
 
   import("https://esm.sh/lucide").then(({ createIcons, icons }) => {
     createIcons({ icons });
   });
 }
 
-// ===============================
-// 翻訳データの取得（sessionStorageキャッシュ付き）
-// ===============================
 async function loadTranslations() {
   const commonStorage = window.spaRouter?.commonStorage;
   const cached = commonStorage?.get("sp3:translate");
   if (cached) return cached;
 
-  // 初期ロードとのタイミングが前後した場合は IndexedDB のキャッシュを参照
   try {
     const stored = await window.db.store("settings").get("translate");
     const data = stored?.value?.data ?? null;
@@ -57,29 +62,26 @@ function getWeaponNames(weapons) {
   if (!weapons || typeof weapons !== "object" || Array.isArray(weapons)) return [];
 
   return Object.values(weapons).flatMap(category =>
-    Object.values(category ?? {}).flatMap(variants =>
-      Object.values(variants ?? {}).filter(name => typeof name === "string")
+    Object.values(category ?? {}).flatMap(weapon =>
+      Object.values(weapon ?? {}).filter(name => typeof name === "string")
     )
   );
 }
 
-// セレクトボックスへの反映
 function populateSelect(element, items) {
   if (!element || !Array.isArray(items)) return;
+
   const fragment = document.createDocumentFragment();
-  items.forEach((item, index) => {
+  items.forEach(item => {
     const opt = document.createElement("option");
     opt.value = item;
     opt.textContent = item;
     fragment.appendChild(opt);
   });
-  element.innerHTML = "";
-  element.appendChild(fragment);
+
+  element.replaceChildren(fragment);
 }
 
-// ===============================
-// スケジュール取得（キャッシュ付き）
-// ===============================
 async function getStagesData() {
   const settings = window.db.store("settings");
   const cache = (await settings.get("cache_stages"))?.value;
@@ -89,131 +91,103 @@ async function getStagesData() {
   }
 
   const res = await fetch("https://spla3.yuu26.com/api/schedule");
-  const json = await res.json();
+  if (!res.ok) throw new Error(`ステージ情報の取得に失敗しました (Status: ${res.status})`);
 
+  const json = await res.json();
   const result = json.result;
   const cache_end = new Date(result.regular[0].end_time).getTime();
 
   await settings.put({ key: "cache_stages", value: { content: result, cache_end } });
-
   return result;
 }
 
-// ===============================
-// ★ 初期 options を基準に並べ替える関数
-// ===============================
-function reorderStageOptionsFromInitial(stageSelect, stageNames) {
-  // 初期 options をクローンして使う
-  const options = initialStageOptions.map(opt => opt.cloneNode(true));
+function getStageNames(schedule) {
+  const entries = Object.values(schedule ?? {}).flat();
+  return [...new Set(entries.flatMap(entry =>
+    (entry?.stages ?? []).map(stage => stage.name).filter(name => typeof name === "string")
+  ))];
+}
 
+function reorderStageOptionsFromInitial(stageSelect, stageNames) {
+  const options = initialStageOptions.map(opt => opt.cloneNode(true));
   const matched = [];
   const others = [];
 
   options.forEach(opt => {
-    if (stageNames.includes(opt.textContent)) {
-      matched.push(opt);
-    } else {
-      others.push(opt);
-    }
+    if (stageNames.includes(opt.textContent)) matched.push(opt);
+    else others.push(opt);
   });
 
-  // 並べ替え
-  stageSelect.innerHTML = "";
-  [...matched, ...others].forEach(opt => stageSelect.appendChild(opt));
-
-  // 先頭を選択
-  if (matched.length > 0) {
-    stageSelect.value = matched[0].value;
-  }
+  stageSelect.replaceChildren(...matched, ...others);
+  if (matched.length > 0) stageSelect.value = matched[0].value;
 }
 
-// ===============================
-// ルール更新（match変更時）
-// ===============================
 async function updateUI() {
   const content = await getStagesData();
   const match = UIs.match.value;
-
   const key = map[match] ?? match;
   const data = content[key]?.[0];
   if (!data) return;
 
-  // ルール更新
-  if (data.rule) {
-    UIs.rule.value = RuleMap[data.rule.key];
-  } else {
-    UIs.rule.value = "";
-  }
+  if (data.rule) UIs.rule.value = RuleMap[data.rule.key] ?? "";
+  else UIs.rule.value = "";
 
-  // ★ 初期 options を基準にステージ並び替え
   if (data.stages && Array.isArray(data.stages)) {
-    const stageNames = data.stages.map(s => s.name);
+    const stageNames = data.stages.map(stage => stage.name);
     reorderStageOptionsFromInitial(UIs.stage, stageNames);
   }
 }
 
-// ===============================
-// フォーム初期化
-// ===============================
 async function setupForm() {
   if (formInitialized) return;
-  formInitialized = true;
 
-  const form = $('battleForm');
+  const form = $("battleForm");
   if (!form) return;
 
-  if (Object.keys(UIs).length === 0) {
-    UIs = {
-      kills: $('kills'),
-      deaths: $('deaths'),
-      special: $('special'),
-      weapon: $('weapon'),
-      stage: $('stage'),
-      match: $('match'),
-      rule: $('rule'),
-      result: $('result'),
-      note: $('memo-text')
-    };
-  }
+  UIs = {
+    kills: $("kills"),
+    deaths: $("deaths"),
+    special: $("special"),
+    weapon: $("weapon"),
+    stage: $("stage"),
+    match: $("match"),
+    rule: $("rule"),
+    result: $("result"),
+    note: $("memo-text")
+  };
 
-  // 翻訳データのロードと反映
   const trans = await loadTranslations();
-  if (trans?.ja?.weapons) {
-    populateSelect(UIs.weapon, getWeaponNames(trans.ja.weapons));
+  const weaponNames = getWeaponNames(trans?.ja?.weapons);
+  populateSelect(UIs.weapon, weaponNames);
+
+  try {
+    const schedule = await getStagesData();
+    populateSelect(UIs.stage, getStageNames(schedule));
+  } catch (error) {
+    console.error("[Index.js] ステージ情報の取得に失敗しました", error);
   }
 
-  // translate.json に stages は存在しないため、武器とは別データとして扱う。
   initialStageOptions = Array.from(UIs.stage.options).map(opt => opt.cloneNode(true));
 
   async function formReset() {
     form.reset();
 
     const setting = (await window.db.store("settings").get("preferences"))?.value?.default;
-    if (!setting) return;
-
-    if (setting.weapon) {
-      UIs.weapon.value = setting.weapon;
-    }
-
-    if (setting.match) {
-      UIs.match.value = setting.match;
-    }
+    if (setting?.weapon) UIs.weapon.value = setting.weapon;
+    if (setting?.match) UIs.match.value = setting.match;
 
     try {
       await updateUI();
-    } catch (e) {
-      console.error(e.message);
+    } catch (error) {
+      console.error("[Index.js] スケジュールの反映に失敗しました", error);
     }
   }
 
   await formReset();
 
-  UIs.match.addEventListener("change", async () => {
-    await updateUI();
-  });
-
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  UIs.match.addEventListener("change", updateUI);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
 
     const record = {
       kills: Number(UIs.kills.value),
@@ -232,9 +206,11 @@ async function setupForm() {
       await window.db.store("battle_records").add(record);
       alert("保存しました！");
       await formReset();
-    } catch (err) {
-      console.error(err);
+    } catch (error) {
+      console.error(error);
       alert("保存に失敗しました");
     }
   });
+
+  formInitialized = true;
 }
