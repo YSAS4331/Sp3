@@ -69,7 +69,7 @@ function populateSelect(element, items) {
   const fragment = document.createDocumentFragment();
   items.forEach((item, index) => {
     const opt = document.createElement("option");
-    opt.value = index;
+    opt.value = item;
     opt.textContent = item;
     fragment.appendChild(opt);
   });
