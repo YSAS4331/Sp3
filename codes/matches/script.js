@@ -1,6 +1,8 @@
+import { summarizeRecords } from "/Sp3/db.js";
+
 export function init() {
-  if (!window.Sp3DB) {
-    console.error("Sp3DB が読み込まれていません");
+  if (!window.db) {
+    console.error("LibDB が初期化されていません");
     return;
   }
 
@@ -19,7 +21,7 @@ export function init() {
   ============================================================ */
   async function renderMatchList() {
     // ★ match が無い古いデータは除外
-    const records = (await Sp3DB.getAllRecords())
+    const records = (await window.db.store("battle_records").getAll())
       .filter(r => r && typeof r === "object" && r.match);
 
     const list = document.getElementById("matchList");
@@ -37,7 +39,7 @@ export function init() {
     }
 
     Object.keys(groups).forEach(matchKey => {
-      const summary = Sp3DB.summarize(groups[matchKey]);
+      const summary = summarizeRecords(groups[matchKey]);
       const matchLabel = MATCH_LABELS[matchKey];
 
       const card = document.createElement("div");
@@ -97,7 +99,7 @@ export function init() {
     const matchLabel = MATCH_LABELS[matchKey];
 
     // ★ match が無い古いデータは除外
-    const records = (await Sp3DB.getByIndex("match", matchKey))
+    const records = (await window.db.store("battle_records").index("match").getAll(matchKey))
       .filter(r => r && typeof r === "object");
 
     if (!records.length) {
@@ -115,7 +117,7 @@ export function init() {
       return;
     }
 
-    const summary = Sp3DB.summarize(records);
+    const summary = summarizeRecords(records);
 
     const html = [];
 
@@ -171,7 +173,7 @@ export function init() {
     `);
 
     Object.keys(stageGroups).forEach(stage => {
-      const s = Sp3DB.summarize(stageGroups[stage]);
+      const s = summarizeRecords(stageGroups[stage]);
 
       html.push(`
         <div class="common-card">
@@ -213,7 +215,7 @@ export function init() {
     `);
 
     Object.keys(weaponGroups).forEach(weapon => {
-      const s = Sp3DB.summarize(weaponGroups[weapon]);
+      const s = summarizeRecords(weaponGroups[weapon]);
 
       html.push(`
         <div class="common-card">
@@ -252,7 +254,7 @@ export function init() {
     `);
     
     Object.keys(ruleGroups).forEach(rule => {
-      const s = Sp3DB.summarize(ruleGroups[rule]);
+      const s = summarizeRecords(ruleGroups[rule]);
 
       html.push(`
         <div class="common-card">
