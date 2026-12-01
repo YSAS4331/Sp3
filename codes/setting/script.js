@@ -25,8 +25,8 @@ export function init() {
 
     if (!trans) {
       try {
-        const stored = await window.SetDB?.getItem("translate");
-        trans = stored?.data ?? null;
+        const stored = await window.db.store("settings").get("translate");
+        trans = stored?.value?.data ?? null;
         if (trans) commonStorage?.set("sp3:translate", trans);
       } catch (error) {
         console.error("翻訳データの取得失敗:", error);
@@ -65,10 +65,7 @@ export function init() {
     // 1. まずリストを作る（これがないとvalueをセットできない）
     await setupWeaponList();
 
-    const db = window.SetDB;
-    if (!db) return;
-
-    const saved = (await db.get())?.default;
+    const saved = (await window.db.store("settings").get("preferences"))?.value?.default;
     if (!saved) return;
 
     // 2. DBの値を反映
@@ -87,23 +84,13 @@ export function init() {
   // ============================
   // DB ready を待つ
   // ============================
-  if (window.SetDB) {
-    loadSettings();
-  } else {
-    window.addEventListener("sp3settings-ready", loadSettings);
-  }
+  window.db.ready.then(loadSettings);
 
   // ============================
   // 保存処理
   // ============================
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
-
-    const db = window.SetDB;
-    if (!db) {
-      alert("設定DB がまだ初期化されていません");
-      return;
-    }
 
     const record = {
       default: {
@@ -114,7 +101,7 @@ export function init() {
     };
 
     try {
-      await db.set(record);
+      await window.db.store("settings").put({ key: "preferences", value: record });
       alert("設定を保存しました！");
       // 保存後に再ロードして表示を更新
       await loadSettings();
@@ -126,8 +113,8 @@ export function init() {
 
   async function exportAll() {
     const data = {
-      battle_records: await window.Sp3DB.getAllRecords(),
-      settings: await window.SetDB.getItem("settings")
+      battle_records: await window.db.store("battle_records").getAll(),
+      settings: await window.db.store("settings").getAll()
     };
 
     const blob = new Blob([JSON.stringify(data)], {
@@ -143,12 +130,12 @@ export function init() {
   }
 
   async function importAll(json) {
-    await window.Sp3DB.replaceAllRecords(json.battle_records ?? []);
-    await window.SetDB.clear();
-
-    if (json.settings != null) {
-      await window.SetDB.setItem("settings", json.settings);
-    }
+    const records = window.db.store("battle_records");
+    const settings = window.db.store("settings");
+    await records.clear();
+    await settings.clear();
+    if (json.battle_records?.length) await records.bulkAdd(json.battle_records);
+    if (json.settings?.length) await settings.bulkPut(json.settings);
   }
 
   function readJSON(file) {
