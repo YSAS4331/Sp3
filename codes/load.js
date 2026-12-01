@@ -38,6 +38,8 @@ console.log("%c[Debug] 1. 静的インポート完了", "color: orange; font-wei
         commonStorage?.set('sp3:ids', ids);
         commonStorage?.set('sp3:translate', translate);
 
+        await window.Sp3DB.migrateWeaponNames();
+
         console.log("%c[Debug] 5. すべての処理が正常に終了しました", "color: cyan; font-weight: bold;");
 
     } catch (e) {
