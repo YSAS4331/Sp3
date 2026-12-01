@@ -66,7 +66,7 @@ function getWeaponNames(weapons) {
 
 // セレクトボックスへの反映
 function populateSelect(element, items) {
-  if (!element || !items) return;
+  if (!element || !Array.isArray(items)) return;
   const fragment = document.createDocumentFragment();
   items.forEach((item, index) => {
     const opt = document.createElement("option");
