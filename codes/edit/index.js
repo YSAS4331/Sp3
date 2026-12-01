@@ -1,6 +1,6 @@
 export function init() {
-  if (!window.Sp3DB) {
-    console.error("Sp3DB が読み込まれていません");
+  if (!window.db) {
+    console.error("LibDB が初期化されていません");
     return;
   }
 
@@ -27,7 +27,7 @@ export function init() {
      レコード取得
   ============================================================ */
   async function loadRecord(id) {
-    const all = await Sp3DB.getAllRecords();
+    const all = await window.db.store("battle_records").getAll();
     return all.find((r) => r.id == id);
   }
 
@@ -150,7 +150,7 @@ export function init() {
         note: formData.get("note"),
       };
 
-      await Sp3DB.updateRecord(id, updated);
+      await window.db.store("battle_records").put(updated);
 
       alert("保存しました！");
       window.spaRouter.navigate(`/Sp3/all/?id=${encodeURIComponent(id)}`);
