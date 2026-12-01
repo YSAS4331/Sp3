@@ -15,40 +15,36 @@ console.log("%c[Debug] 1. 静的インポート完了", "color: orange; font-wei
     console.log("[Debug] 2. 非同期IIFEが起動しました");
 
     try {
-        // DBの初期化
         await init();
         createIcons({ icons });
         console.log("[Debug] 3. DB初期化 & アイコン生成完了");
 
-        // SETTINGSの存在確認
         if (!window.SETTINGS) {
             throw new Error("window.SETTINGS が未定義です。SETTING.js 内の記述を確認してください。");
         }
 
-        // JSONの読み込み開始
         console.log("[Debug] 4. データ読み込みを開始します...");
-        
+
         const [ids, translate] = await Promise.all([
             loadJsonWithVersion('/Sp3/datas/ids.json', 'ids', window.SETTINGS['IDS_VERSION']),
             loadJsonWithVersion('/Sp3/datas/translate.json', 'translate', window.SETTINGS['TRANSLATE_VERSION'])
         ]);
 
-        // ページ間で共有するJSONキャッシュ
         const commonStorage = window.spaRouter?.commonStorage;
         commonStorage?.set('sp3:ids', ids);
         commonStorage?.set('sp3:translate', translate);
 
         console.log("%c[Debug] 5. すべての処理が正常に終了しました", "color: cyan; font-weight: bold;");
-
+        window.dispatchEvent(new CustomEvent("sp3-data-ready"));
     } catch (e) {
         console.error("%c[Debug] 実行エラーが発生しました:", "color: red; font-weight: bold;", e);
+        window.dispatchEvent(new CustomEvent("sp3-data-ready", { detail: { error: e } }));
     }
 })();
 
-// 3. ロジック関数
 async function loadJsonWithVersion(url, key, requiredVersion) {
     console.log(`[loadJsonWithVersion] 実行開始: ${key} (Ver: ${requiredVersion})`);
-    
+
     const settings = window.db.store("settings");
     const existing = (await settings.get(key))?.value;
 
