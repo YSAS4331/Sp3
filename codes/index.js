@@ -38,23 +38,30 @@ export function init() {
 // 翻訳データの取得（sessionStorageキャッシュ付き）
 // ===============================
 async function loadTranslations() {
-  const cacheKey = "sp3_translations";
-  const cachedData = sessionStorage.getItem(cacheKey);
+  const commonStorage = window.spaRouter?.commonStorage;
+  const cached = commonStorage?.get("sp3:translate");
+  if (cached) return cached;
 
-  if (cachedData) {
-    return JSON.parse(cachedData);
-  }
-
+  // 初期ロードとのタイミングが前後した場合は IndexedDB のキャッシュを参照
   try {
-    const res = await fetch("/Sp3/datas/translate.json");
-    if (!res.ok) throw new Error("翻訳ファイルの取得に失敗");
-    const data = await res.json();
-    sessionStorage.setItem(cacheKey, JSON.stringify(data));
+    const stored = await window.SetDB?.getItem("translate");
+    const data = stored?.data ?? null;
+    if (data) commonStorage?.set("sp3:translate", data);
     return data;
-  } catch (e) {
-    console.error("[Index.js]", e.message);
+  } catch (error) {
+    console.error("[Index.js] 翻訳データの取得に失敗しました", error);
     return null;
   }
+}
+
+function getWeaponNames(weapons) {
+  if (!weapons || typeof weapons !== "object" || Array.isArray(weapons)) return [];
+
+  return Object.values(weapons).flatMap(category =>
+    Object.values(category ?? {}).flatMap(variants =>
+      Object.values(variants ?? {}).filter(name => typeof name === "string")
+    )
+  );
 }
 
 // セレクトボックスへの反映
@@ -175,13 +182,12 @@ async function setupForm() {
 
   // 翻訳データのロードと反映
   const trans = await loadTranslations();
-  if (trans && trans.ja) {
-    populateSelect(UIs.weapon, trans.ja.weapons);
-    populateSelect(UIs.stage, trans.ja.stages);
-
-    // ★ 初期 options を保存
-    initialStageOptions = Array.from(UIs.stage.options).map(opt => opt.cloneNode(true));
+  if (trans?.ja?.weapons) {
+    populateSelect(UIs.weapon, getWeaponNames(trans.ja.weapons));
   }
+
+  // translate.json に stages は存在しないため、武器とは別データとして扱う。
+  initialStageOptions = Array.from(UIs.stage.options).map(opt => opt.cloneNode(true));
 
   async function formReset() {
     form.reset();
