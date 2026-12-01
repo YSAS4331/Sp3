@@ -220,7 +220,7 @@ class aside extends HTMLElement {
       aside.querySelector('ul')?.remove();
 
       // ★ Promise を await する（超重要）
-      const datas = await window.Sp3DB.getAllRecords();
+      const datas = await window.db.store("battle_records").getAll();
       console.log('[sp3-aside] datas length:', datas.length);
 
       const list = document.createElement('ul');
@@ -279,16 +279,11 @@ class aside extends HTMLElement {
       console.log('[sp3-aside] list appended');
     };
 
-    /* -----------------------------------
-       Sp3DB のロード待ち
-    ----------------------------------- */
-    if (!window.Sp3DBReady) {
-      console.warn('Sp3DBが読み込まれていません');
-      window.addEventListener('sp3db-ready', () => run(), { once: true });
+    if (!window.db) {
+      window.addEventListener("sp3-ready", run, { once: true });
       return;
     }
-
-    run();
+    window.db.ready.then(run);
   }
 }
 
