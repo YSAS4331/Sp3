@@ -49,7 +49,7 @@ export function init() {
     const fragment = document.createDocumentFragment();
     names.forEach((name, index) => {
       const opt = document.createElement("option");
-      opt.value = index;
+      opt.value = name;
       opt.textContent = name;
       fragment.appendChild(opt);
     });
