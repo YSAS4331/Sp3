@@ -28,10 +28,15 @@ console.log("%c[Debug] 1. 静的インポート完了", "color: orange; font-wei
         // JSONの読み込み開始
         console.log("[Debug] 4. データ読み込みを開始します...");
         
-        await Promise.all([
+        const [ids, translate] = await Promise.all([
             loadJsonWithVersion('/Sp3/datas/ids.json', 'ids', window.SETTINGS['IDS_VERSION']),
             loadJsonWithVersion('/Sp3/datas/translate.json', 'translate', window.SETTINGS['TRANSLATE_VERSION'])
         ]);
+
+        // ページ間で共有するJSONキャッシュ
+        const commonStorage = window.spaRouter?.commonStorage;
+        commonStorage?.set('sp3:ids', ids);
+        commonStorage?.set('sp3:translate', translate);
 
         console.log("%c[Debug] 5. すべての処理が正常に終了しました", "color: cyan; font-weight: bold;");
 
@@ -52,7 +57,7 @@ async function loadJsonWithVersion(url, key, requiredVersion) {
 
     if (existing && existing.VERSION === requiredVersion) {
         console.log(`%c[${key}]%c キャッシュ利用 (Ver: ${requiredVersion})`, "color: #4CAF50; font-weight: bold", "color: inherit");
-        return;
+        return existing.data;
     }
 
     console.log(`[${key}] 新規フェッチ中: ${url}`);
@@ -62,4 +67,5 @@ async function loadJsonWithVersion(url, key, requiredVersion) {
     const data = await res.json();
     await window.SetDB.setItem(key, { VERSION: requiredVersion, data });
     console.log(`%c[${key}]%c 保存完了`, "color: #2196F3; font-weight: bold", "color: inherit");
+    return data;
 }
