@@ -21,9 +21,8 @@ const RuleMap = {
 };
 
 export function init() {
-  const db = window.Sp3DB;
-  if (!db) {
-    console.warn("[Index.js] Sp3DB がまだ初期化されていません");
+  if (!window.db) {
+    console.warn("[Index.js] LibDB が初期化されていません");
     return;
   }
 
@@ -44,8 +43,8 @@ async function loadTranslations() {
 
   // 初期ロードとのタイミングが前後した場合は IndexedDB のキャッシュを参照
   try {
-    const stored = await window.SetDB?.getItem("translate");
-    const data = stored?.data ?? null;
+    const stored = await window.db.store("settings").get("translate");
+    const data = stored?.value?.data ?? null;
     if (data) commonStorage?.set("sp3:translate", data);
     return data;
   } catch (error) {
@@ -82,8 +81,8 @@ function populateSelect(element, items) {
 // スケジュール取得（キャッシュ付き）
 // ===============================
 async function getStagesData() {
-  const db = window.SetDB;
-  const cache = await db.getItem("cache_stages");
+  const settings = window.db.store("settings");
+  const cache = (await settings.get("cache_stages"))?.value;
 
   if (cache && Date.now() < cache.cache_end) {
     return cache.content;
@@ -95,10 +94,7 @@ async function getStagesData() {
   const result = json.result;
   const cache_end = new Date(result.regular[0].end_time).getTime();
 
-  await db.setItem("cache_stages", {
-    content: result,
-    cache_end
-  });
+  await settings.put({ key: "cache_stages", value: { content: result, cache_end } });
 
   return result;
 }
@@ -192,10 +188,7 @@ async function setupForm() {
   async function formReset() {
     form.reset();
 
-    const data = window.SetDB;
-    if (!data) return;
-
-    const { default: setting } = await data.get();
+    const setting = (await window.db.store("settings").get("preferences"))?.value?.default;
     if (!setting) return;
 
     if (setting.weapon) {
@@ -222,12 +215,6 @@ async function setupForm() {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
 
-    const db = window.Sp3DB;
-    if (!db) {
-      alert("DB がまだ初期化されていません");
-      return;
-    }
-
     const record = {
       kills: Number(UIs.kills.value),
       deaths: Number(UIs.deaths.value),
@@ -242,7 +229,7 @@ async function setupForm() {
     };
 
     try {
-      await db.addRecord(record);
+      await window.db.store("battle_records").add(record);
       alert("保存しました！");
       await formReset();
     } catch (err) {
