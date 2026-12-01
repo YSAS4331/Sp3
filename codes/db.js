@@ -53,6 +53,7 @@ function setupAPIs() {
     getByMultiIndex: (indexName, keys) => records.index(indexName).getAll(keys),
     summarize,
     updateRecord,
+    migrateWeaponNames,
     replaceAllRecords: async items => {
       await records.clear();
       if (items.length) await records.bulkAdd(items);
