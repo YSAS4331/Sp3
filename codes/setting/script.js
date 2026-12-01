@@ -68,7 +68,7 @@ export function init() {
     const db = window.SetDB;
     if (!db) return;
 
-    const { default: saved } = await db.get();
+    const saved = (await db.get())?.default;
     if (!saved) return;
 
     // 2. DBの値を反映
