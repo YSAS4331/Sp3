@@ -38,8 +38,6 @@ console.log("%c[Debug] 1. 静的インポート完了", "color: orange; font-wei
         commonStorage?.set('sp3:ids', ids);
         commonStorage?.set('sp3:translate', translate);
 
-        await window.Sp3DB.migrateWeaponNames();
-
         console.log("%c[Debug] 5. すべての処理が正常に終了しました", "color: cyan; font-weight: bold;");
 
     } catch (e) {
@@ -51,11 +49,8 @@ console.log("%c[Debug] 1. 静的インポート完了", "color: orange; font-wei
 async function loadJsonWithVersion(url, key, requiredVersion) {
     console.log(`[loadJsonWithVersion] 実行開始: ${key} (Ver: ${requiredVersion})`);
     
-    if (!window.SetDB) {
-        throw new Error(`window.SetDB が見つかりません。db.js 内での代入を確認してください。`);
-    }
-
-    const existing = await window.SetDB.getItem(key);
+    const settings = window.db.store("settings");
+    const existing = (await settings.get(key))?.value;
 
     if (existing && existing.VERSION === requiredVersion) {
         console.log(`%c[${key}]%c キャッシュ利用 (Ver: ${requiredVersion})`, "color: #4CAF50; font-weight: bold", "color: inherit");
@@ -67,7 +62,7 @@ async function loadJsonWithVersion(url, key, requiredVersion) {
     if (!res.ok) throw new Error(`${key} の取得に失敗しました (Status: ${res.status})`);
 
     const data = await res.json();
-    await window.SetDB.setItem(key, { VERSION: requiredVersion, data });
+    await settings.put({ key, value: { VERSION: requiredVersion, data } });
     console.log(`%c[${key}]%c 保存完了`, "color: #2196F3; font-weight: bold", "color: inherit");
     return data;
 }
