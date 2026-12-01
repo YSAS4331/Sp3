@@ -171,15 +171,27 @@ main {
 }
 
 /* -----------------------------------
-   メモ欄（Editor padding なし）
+   メモ欄
 ----------------------------------- */
 #memo-text {
+  box-sizing: border-box;
   width: 100%;
   min-height: 150px;
-  padding: 0 !important;
+  padding: 12px 14px;
   margin: 0;
-  border: none;
-  background: transparent;
+  border: 2px solid var(--border-color);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.6);
+  box-shadow: var(--glass-inner-shadow);
+  font: inherit;
+  font-size: 15px;
+  resize: vertical;
+}
+
+#memo-text:focus {
+  outline: none;
+  border-color: var(--accent-border);
+  box-shadow: var(--accent-glow);
 }
 
 /* -----------------------------------
