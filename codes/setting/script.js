@@ -20,44 +20,42 @@ export function init() {
   // 翻訳データのロードとセレクトボックス反映
   // ============================
   async function setupWeaponList() {
-    const cacheKey = "sp3_translations";
-    let trans = sessionStorage.getItem(cacheKey);
+    const commonStorage = window.spaRouter?.commonStorage;
+    let trans = commonStorage?.get("sp3:translate");
 
-    if (trans) {
-      trans = JSON.parse(trans);
-    } else {
+    if (!trans) {
       try {
-        const res = await fetch("/Sp3/datas/translate.json");
-        if (!res.ok) throw new Error("fetch failed");
-        trans = await res.json();
-        sessionStorage.setItem(cacheKey, JSON.stringify(trans));
-      } catch (e) {
-        console.error("翻訳データの取得失敗:", e);
+        const stored = await window.SetDB?.getItem("translate");
+        trans = stored?.data ?? null;
+        if (trans) commonStorage?.set("sp3:translate", trans);
+      } catch (error) {
+        console.error("翻訳データの取得失敗:", error);
         return;
       }
     }
 
-    if (trans && trans.ja && trans.ja.weapons) {
-      // 現在の選択を一時保持
-      const currentVal = UIs.weapon.value;
-      
-      // 初期化
-      UIs.weapon.innerHTML = '<option value="">武器を選択...</option>';
-      
-      const fragment = document.createDocumentFragment();
-      trans.ja.weapons.forEach((w,i) => {
-        const opt = document.createElement("option");
-        opt.value = i;
-        opt.textContent = w;
-        fragment.appendChild(opt);
-      });
-      UIs.weapon.appendChild(fragment);
-      
-      // リスト構築後に値を戻す
-      if (currentVal) {
-        UIs.weapon.value = currentVal;
-      }
-    }
+    const weapons = trans?.ja?.weapons;
+    if (!weapons || typeof weapons !== "object" || Array.isArray(weapons)) return;
+
+    const currentVal = UIs.weapon.value;
+    UIs.weapon.innerHTML = '<option value="">武器を選択...</option>';
+
+    const names = Object.values(weapons).flatMap(category =>
+      Object.values(category ?? {}).flatMap(variants =>
+        Object.values(variants ?? {}).filter(name => typeof name === "string")
+      )
+    );
+
+    const fragment = document.createDocumentFragment();
+    names.forEach((name, index) => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = name;
+      fragment.appendChild(opt);
+    });
+    UIs.weapon.appendChild(fragment);
+
+    if (currentVal) UIs.weapon.value = currentVal;
   }
 
   // ============================
