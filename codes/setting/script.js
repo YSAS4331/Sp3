@@ -124,39 +124,16 @@ export function init() {
     }
   });
 
-  function openIDB(name, version) {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open(name, version);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
   async function exportAll() {
-    // --- battle_records ---
-    const battleDB = await openIDB("sp3_battle_log", 2);
-    const battleTx = battleDB.transaction("battle_records", "readonly");
-    const battleStore = battleTx.objectStore("battle_records");
-  
-    const battleRecords = await new Promise(resolve => {
-      const req = battleStore.getAll();
-      req.onsuccess = () => resolve(req.result);
-    });
-  
-    // --- settings (SetDB) ---
-    const settings = await window.SetDB.get(); // settings 全体
-    const settingsRaw = await window.SetDB.getItem("settings");
-  
     const data = {
-      battle_records: battleRecords,
-      settings: settingsRaw
+      battle_records: await window.Sp3DB.getAllRecords(),
+      settings: await window.SetDB.getItem("settings")
     };
-  
-    // JSON ダウンロード
-    const blob = new Blob([JSON.stringify(data, null, 0)], {
+
+    const blob = new Blob([JSON.stringify(data)], {
       type: "application/json"
     });
-  
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -164,47 +141,31 @@ export function init() {
     a.click();
     URL.revokeObjectURL(url);
   }
-  
-  // ===============================
-  // Import
-  // ===============================
+
   async function importAll(json) {
-    // --- battle_records ---
-    {
-      const battleDB = await openIDB("sp3_battle_log", 2);
-      const tx = battleDB.transaction("battle_records", "readwrite");
-      const store = tx.objectStore("battle_records");
-  
-      // 全削除
-      await new Promise(resolve => {
-        const req = store.clear();
-        req.onsuccess = () => resolve();
-      });
-  
-      // 書き戻し
-      for (const item of json.battle_records ?? []) {
-        store.add(item);
-      }
-    }
-  
-    // --- settings ---
-    {
-      await window.SetDB.clear(); // 全削除
-      if (json.settings) {
-        await window.SetDB.setItem("settings", json.settings);
-      }
+    await window.Sp3DB.replaceAllRecords(json.battle_records ?? []);
+    await window.SetDB.clear();
+
+    if (json.settings != null) {
+      await window.SetDB.setItem("settings", json.settings);
     }
   }
-  
-  // ---- JSON 読み込み ----
+
   function readJSON(file) {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(JSON.parse(reader.result));
+      reader.onload = () => {
+        try {
+          resolve(JSON.parse(reader.result));
+        } catch (error) {
+          reject(error);
+        }
+      };
+      reader.onerror = () => reject(reader.error);
       reader.readAsText(file);
     });
   }
-  
+
   // ===============================
   // ボタンイベント
   // ===============================
