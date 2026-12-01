@@ -1,6 +1,6 @@
 export function init() {
-  if (!window.Sp3DB) {
-    console.error("Sp3DB が読み込まれていません");
+  if (!window.db) {
+    console.error("LibDB が初期化されていません");
     return;
   }
 
@@ -36,7 +36,7 @@ export function init() {
      一覧モード（/all/）
   ============================================================ */
   async function renderAllList() {
-    const records = await Sp3DB.getAllRecords();
+    const records = await window.db.store("battle_records").getAll();
     const list = document.getElementById("allList");
 
     if (!records.length) {
@@ -84,7 +84,7 @@ export function init() {
     const container = document.querySelector(".container");
     container.innerHTML = "";
 
-    const all = await Sp3DB.getAllRecords();
+    const all = await window.db.store("battle_records").getAll();
     const record = all.find(r => r.id == id);
 
     if (!record) {
